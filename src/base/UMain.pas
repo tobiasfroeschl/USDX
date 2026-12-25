@@ -82,6 +82,7 @@ uses
   UJoystick,
   ULanguage,
   ULog,
+  UPath,
   UPathUtils,
   UPlaylist,
   UMusic,
@@ -107,6 +108,7 @@ uses
 procedure Main;
 var
   WindowTitle: string;
+  ScoreFile: IPath;
 begin
   {$IFNDEF Debug}
   try
@@ -173,10 +175,15 @@ begin
     Log.LogStatus('DataBase System', 'Initialization');
     DataBase := TDataBaseSystem.Create;
 
-    if (Params.ScoreFile.IsUnset) then
+    // the command line has priority over the config file
+    ScoreFile := Params.ScoreFile;
+    if (ScoreFile.IsUnset) then
+      ScoreFile := TIni.GetConfiguredScoreFile();
+
+    if (ScoreFile.IsUnset) then
       DataBase.Init(Platform.GetGameUserPath.Append('Ultrastar.db'))
     else
-      DataBase.Init(Params.ScoreFile);
+      DataBase.Init(ScoreFile, true);
 
     // Ini + Paths
     Log.LogStatus('Load Ini', 'Initialization');

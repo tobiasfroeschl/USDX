@@ -296,6 +296,11 @@ type
       DefaultEncoding: TEncoding;
       LastReadNames: LongInt;
 
+      { Returns the score database set by ScoreFile in the section [Directories]
+        or PATH_NONE if it is not set or its directory does not exist.
+        Can be called before Load(), which already needs the database. }
+      class function GetConfiguredScoreFile(): IPath; static;
+
       procedure Load();
       procedure Save();
       procedure SaveNames;
@@ -1461,6 +1466,40 @@ begin
     Result[i] := Values[i];
 end;
 
+function GetConfigFilename(): IPath;
+begin
+  if (Params.ConfigFile.IsSet) then
+    Result := Params.ConfigFile
+  else
+    Result := Platform.GetGameUserPath().Append('config.ini');
+end;
+
+class function TIni.GetConfiguredScoreFile(): IPath;
+var
+  IniFile: TMemIniFile;
+begin
+  IniFile := TMemIniFile.Create(GetConfigFilename().ToNative);
+  try
+    Result := Path(Trim(IniFile.ReadString('Directories', 'ScoreFile', '')));
+  finally
+    IniFile.Free;
+  end;
+
+  if (Result.IsUnset) then
+    Exit;
+
+  // relative paths are relative to the directory of the default score file
+  if (not Result.IsAbsolute) then
+    Result := Platform.GetGameUserPath().Append(Result);
+
+  if (not Result.GetPath().IsDirectory()) then
+  begin
+    Log.LogError('Directory of ScoreFile "' + Result.ToNative + '" not found, using the default score file',
+      'TIni.GetConfiguredScoreFile');
+    Result := PATH_NONE;
+  end;
+end;
+
 procedure TIni.Load();
 var
   IniFile: TMemIniFile;
@@ -1513,10 +1552,7 @@ begin
   LoadFontFamilyNames;
   ILyricsFont := FontFamilyNames;
 
-  if (Params.ConfigFile.IsSet) then
-    FileName := Params.ConfigFile
-  else
-    FileName := Platform.GetGameUserPath().Append('config.ini');
+  FileName := GetConfigFilename();
 
   Log.LogStatus('Using config : ' + FileName.ToNative, 'Ini');
   IniFile := TMemIniFile.Create(FileName.ToNative);
@@ -2061,6 +2097,9 @@ begin
 
     if (not IniFile.ValueExists('Directories', 'WebScoresDir')) then
       IniFile.WriteString('Directories', 'WebScoresDir', ' ');
+
+    if (not IniFile.ValueExists('Directories', 'ScoreFile')) then
+      IniFile.WriteString('Directories', 'ScoreFile', ' ');
 
     // Jukebox
     IniFile.WriteString('Jukebox', 'LyricsFont', ILyricsFont[JukeboxFont]);

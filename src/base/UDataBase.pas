@@ -126,7 +126,7 @@ type
 
       destructor Destroy; override;
 
-      procedure Init(const Filename: IPath);
+      procedure Init(const Filename: IPath; KeepFileOnError: boolean = false);
       procedure ConvertFrom101To110();
       procedure ReadScore(Song: TSong; Count: integer = 5);
       procedure AddScore(Song: TSong; Level, TrackCount, TrackMask: integer; const Name: UTF8String; Score: integer);
@@ -196,7 +196,7 @@ const
 (**
  * Open database and create tables if they do not exist
  *)
-procedure TDataBaseSystem.Init(const Filename: IPath);
+procedure TDataBaseSystem.Init(const Filename: IPath; KeepFileOnError: boolean);
 var
   Version:            integer;
   finalizeConversion: boolean;
@@ -376,7 +376,10 @@ begin
     begin
       Log.LogError(E.Message, 'TDataBaseSystem.Init');;
       FreeAndNil(ScoreDB);
-      DeleteFile(Filename.ToNative());
+      // a score file chosen by the user might be shared (e.g. by a cloud folder)
+      // and only be locked or incomplete for the moment, so never delete it
+      if (not KeepFileOnError) then
+        DeleteFile(Filename.ToNative());
       Log.LogCritical(E.Message, 'TDataBaseSystem.Init');
     end;
   end;
